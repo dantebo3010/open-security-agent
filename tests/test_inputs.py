@@ -4,6 +4,7 @@ These pin down the refusal cases of ``inputs.read_scoped`` so input
 refactoring cannot silently widen what a scoped read will accept.
 """
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,7 +49,6 @@ class ReadScopedTests(unittest.TestCase):
             "/etc/passwd",
             str(self.outside_file),
             "//server/share/secret.txt",
-            "C:/secret.txt",
             r"nested\file.txt",
             r"..\secret.txt",
         )
@@ -57,8 +57,19 @@ class ReadScopedTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_scoped(self.root, relative, limit=100)
 
-    def test_refuses_windows_device_names(self):
-        refused = ("CON", "con.txt", "NUL", "COM1", "lpt9.txt", "nested/AUX")
+    @unittest.skipUnless(os.name == "nt", "Windows device names")
+    def test_refuses_windows_device_and_drive_paths(self):
+        # On POSIX these are ordinary relative names, so only the
+        # Windows reader is expected to refuse them by name.
+        refused = (
+            "CON",
+            "con.txt",
+            "NUL",
+            "COM1",
+            "lpt9.txt",
+            "nested/AUX",
+            "C:/secret.txt",
+        )
         for relative in refused:
             with self.subTest(relative=relative):
                 with self.assertRaises(ValueError):
