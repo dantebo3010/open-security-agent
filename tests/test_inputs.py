@@ -27,7 +27,7 @@ class ReadScopedTests(unittest.TestCase):
         (self.outside_dir / "secret.txt").write_bytes(b"secret")
 
     def test_reads_nested_regular_file(self):
-        result = read_scoped(self.root, "nested/file.txt", 5)
+        result = read_scoped(self.root, "nested/file.txt", limit=5)
         self.assertEqual(result, b"hello")
 
     def test_refuses_path_traversal(self):
@@ -41,7 +41,7 @@ class ReadScopedTests(unittest.TestCase):
         for relative in refused:
             with self.subTest(relative=relative):
                 with self.assertRaises(ValueError):
-                    read_scoped(self.root, relative, 100)
+                    read_scoped(self.root, relative, limit=100)
 
     def test_refuses_absolute_and_backslash_paths(self):
         refused = (
@@ -55,21 +55,21 @@ class ReadScopedTests(unittest.TestCase):
         for relative in refused:
             with self.subTest(relative=relative):
                 with self.assertRaises(ValueError):
-                    read_scoped(self.root, relative, 100)
+                    read_scoped(self.root, relative, limit=100)
 
     def test_refuses_windows_device_names(self):
         refused = ("CON", "con.txt", "NUL", "COM1", "lpt9.txt", "nested/AUX")
         for relative in refused:
             with self.subTest(relative=relative):
                 with self.assertRaises(ValueError):
-                    read_scoped(self.root, relative, 100)
+                    read_scoped(self.root, relative, limit=100)
 
     def test_refuses_file_exceeding_limit_but_allows_exact_limit(self):
         self.assertEqual(
-            read_scoped(self.root, "nested/file.txt", 5), b"hello"
+            read_scoped(self.root, "nested/file.txt", limit=5), b"hello"
         )
         with self.assertRaisesRegex(ValueError, "at most 4 bytes"):
-            read_scoped(self.root, "nested/file.txt", 4)
+            read_scoped(self.root, "nested/file.txt", limit=4)
 
     def test_refuses_symlinked_file(self):
         link = self.root / "linked.txt"
@@ -79,7 +79,7 @@ class ReadScopedTests(unittest.TestCase):
             self.skipTest("symlinks are not available on this platform")
         # POSIX reports ELOOP from O_NOFOLLOW; Windows raises ValueError.
         with self.assertRaises((OSError, ValueError)):
-            read_scoped(self.root, "linked.txt", 100)
+            read_scoped(self.root, "linked.txt", limit=100)
 
     def test_refuses_symlinked_directory_component(self):
         link = self.root / "linked-dir"
@@ -88,13 +88,13 @@ class ReadScopedTests(unittest.TestCase):
         except (OSError, NotImplementedError):
             self.skipTest("symlinks are not available on this platform")
         with self.assertRaises((OSError, ValueError)):
-            read_scoped(self.root, "linked-dir/secret.txt", 100)
+            read_scoped(self.root, "linked-dir/secret.txt", limit=100)
 
     def test_refuses_missing_and_directory_paths(self):
         with self.assertRaises((OSError, ValueError)):
-            read_scoped(self.root, "nested/missing.txt", 100)
+            read_scoped(self.root, "nested/missing.txt", limit=100)
         with self.assertRaises((OSError, ValueError)):
-            read_scoped(self.root, "nested", 100)
+            read_scoped(self.root, "nested", limit=100)
 
 
 if __name__ == "__main__":
